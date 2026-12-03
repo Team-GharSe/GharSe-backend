@@ -18,7 +18,15 @@ public class JwtUtil {
     private final SecretKey key;
     private final long expiryMillis = 24L * 60 * 60 * 1000;
 
-    public JwtUtil(@Value("${app.jwt.secret}") String secret) {
+    /** Smallest key jjwt accepts for HMAC signing (256 bits). */
+    static final int MIN_SECRET_BYTES = 32;
+
+    public JwtUtil(@Value("${app.jwt.secret:}") String secret) {
+        if (secret == null || secret.getBytes(StandardCharsets.UTF_8).length < MIN_SECRET_BYTES) {
+            throw new IllegalStateException(
+                    "app.jwt.secret is missing or too short. Set JWT_SECRET to at least "
+                            + MIN_SECRET_BYTES + " characters (see .env.example).");
+        }
         this.key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 

@@ -27,9 +27,16 @@ java -jar build/libs/GharSe-backend-0.0.1-SNAPSHOT.jar
 ```
 **Never use `./gradlew bootRun`** — it hangs at 80%.
 
+## Configuration and secrets
+- **Profiles:** `dev` is used when no profile is set (`spring.profiles.default`). `SPRING_PROFILES_ACTIVE` overrides it.
+- **First-time setup:** `cp .env.example .env`, then fill in `JWT_SECRET` (generate with `openssl rand -base64 48`) and `DB_PASSWORD`. `.env` is gitignored; never commit it.
+- **Run from the repository root** so `./.env` is found. Real environment variables override `.env`.
+- **The app will not start without `JWT_SECRET`** (at least 32 characters). This is intentional.
+- **Changing `JWT_SECRET` logs everyone out** (existing tokens stop validating).
+- Alternatively export the variables in your shell (`~/.bashrc`); IntelliJ launched from the desktop does not read it, so use `.env` there.
+
 ## Database
-- **Dev profile:** `application-dev.yaml` reads `DB_PASSWORD` from environment.
-- **Set it:** `echo 'export DB_PASSWORD=your_password' >> ~/.bashrc && source ~/.bashrc`.
+- **Dev profile:** `application-dev.yaml` reads `DB_PASSWORD` from the environment (or `.env`).
 - **Test:** `mysql -u gharse_app -p gharse -e "SHOW TABLES;"`.
 
 ## Testing
