@@ -1,8 +1,12 @@
 spring:
   application:
     name: GharSe-backend
+  # Used only when no profile is set. SPRING_PROFILES_ACTIVE (e.g. prod) overrides it.
   profiles:
-    active: dev
+    default: dev
+  # Optional local file (gitignored). Real environment variables take precedence over it.
+  config:
+    import: optional:file:.env[.properties]
   servlet:
     multipart:
       max-file-size: 5MB
@@ -37,6 +41,9 @@ management:
       enabled: false
 
 app:
+  jwt:
+    # Required. No default on purpose; JwtUtil refuses to start if it is blank or too short.
+    secret: ${JWT_SECRET:}
   razorpay:
     key-id: ${RAZORPAY_KEY_ID:}
     key-secret: ${RAZORPAY_KEY_SECRET:}

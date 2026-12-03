@@ -37,3 +37,9 @@ out/
 .vscode/
 
 uploads/
+
+### Local secrets ###
+.env
+.env.*
+!.env.example
+application-local.yaml
