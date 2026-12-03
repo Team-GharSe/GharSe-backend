@@ -1,5 +1,6 @@
 package com.gharse.order;
 
+import com.gharse.auth.AuthService;
 import com.gharse.auth.AuthenticatedUser;
 import com.gharse.auth.JwtUtil;
 import com.gharse.common.exception.GlobalExceptionHandler;
@@ -23,6 +24,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -39,6 +41,7 @@ class OrderHttpTest {
     static class Config {
         @Bean OrderService orderService() { return mock(OrderService.class); }
         @Bean SellerAnalyticsService sellerAnalyticsService() { return mock(SellerAnalyticsService.class); }
+        @Bean AuthService authService() { return mock(AuthService.class); }
         @Bean JwtUtil jwtUtil() {
             // Ephemeral test key. Never copies or commits an application secret.
             return new JwtUtil(UUID.randomUUID().toString() + UUID.randomUUID());
@@ -47,6 +50,7 @@ class OrderHttpTest {
 
     @Autowired WebApplicationContext context;
     @Autowired OrderService service;
+    @Autowired AuthService authService;
     @Autowired JwtUtil jwt;
     private MockMvc mvc;
     private String buyerToken;
@@ -56,7 +60,11 @@ class OrderHttpTest {
 
     @BeforeEach
     void setUp() {
-        reset(service);
+        reset(service, authService);
+        // The filter loads the caller from the database; here the fake knows these users.
+        when(authService.loadAuthenticatedUser(20L)).thenReturn(Optional.of(buyer));
+        when(authService.loadAuthenticatedUser(30L)).thenReturn(Optional.of(seller));
+        when(authService.loadAuthenticatedUser(1L)).thenReturn(Optional.of(new AuthenticatedUser(1L, "ADMIN")));
         mvc = MockMvcBuilders.webAppContextSetup(context)
                 .apply(SecurityMockMvcConfigurers.springSecurity()).build();
         buyerToken = "Bearer " + jwt.generate(20L, "BUYER");
@@ -181,5 +189,34 @@ class OrderHttpTest {
         mvc.perform(get("/v1/orders/10").header("Authorization", buyerToken))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void tokenSayingBuyerButDatabaseSaysSellerIsTreatedAsSeller() throws Exception {
+        var nowSeller = new AuthenticatedUser(40L, "SELLER");
+        when(authService.loadAuthenticatedUser(40L)).thenReturn(Optional.of(nowSeller));
+        when(service.sellerOrders(nowSeller, null)).thenReturn(List.of());
+        mvc.perform(get("/v1/seller/me/orders")
+                        .header("Authorization", "Bearer " + jwt.generate(40L, "BUYER")))
+                .andExpect(status().isOk());
+        verify(service).sellerOrders(nowSeller, null);
+    }
+
+    @Test
+    void tokenSayingSellerButDatabaseSaysBuyerIsForbidden() throws Exception {
+        when(authService.loadAuthenticatedUser(41L)).thenReturn(Optional.of(new AuthenticatedUser(41L, "BUYER")));
+        mvc.perform(get("/v1/seller/me/orders")
+                        .header("Authorization", "Bearer " + jwt.generate(41L, "SELLER")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void validTokenForUserNoLongerInDatabaseIs401() throws Exception {
+        // Not stubbed: the fake returns Optional.empty(), like a deleted user.
+        mvc.perform(get("/v1/orders/me")
+                        .header("Authorization", "Bearer " + jwt.generate(999L, "BUYER")))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
     }
 }

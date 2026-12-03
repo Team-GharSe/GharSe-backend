@@ -10,6 +10,9 @@ import com.gharse.user.User;
 import com.gharse.user.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Optional;
 
 @Service
 public class AuthService {
@@ -58,6 +61,16 @@ public class AuthService {
         String role = resolveRole(user);
         String token = jwt.generate(user.getId(), role);
         return new AuthResponse(token, role, user.getId(), user.getName());
+    }
+
+    /**
+     * Who is making this request, according to the database right now. The login token only
+     * tells us the user id; the role is looked up here on every authenticated request.
+     * Empty if the user no longer exists.
+     */
+    @Transactional(readOnly = true)
+    public Optional<AuthenticatedUser> loadAuthenticatedUser(Long userId) {
+        return users.findById(userId).map(u -> new AuthenticatedUser(u.getId(), resolveRole(u)));
     }
 
     /** Role is derived from the database, never from what the client claims. */

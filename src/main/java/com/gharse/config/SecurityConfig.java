@@ -1,5 +1,6 @@
 package com.gharse.config;
 
+import com.gharse.auth.AuthService;
 import com.gharse.auth.JwtUtil;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
@@ -23,7 +24,7 @@ import java.io.IOException;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, JwtUtil jwt) throws Exception {
+    SecurityFilterChain filterChain(HttpSecurity http, JwtUtil jwt, AuthService authService) throws Exception {
         http
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
@@ -41,7 +42,7 @@ public class SecurityConfig {
                         // Product photos are public so buyers can see them.
                         .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                         .anyRequest().authenticated())
-                .addFilterBefore(new JwtAuthFilter(jwt), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new JwtAuthFilter(jwt, authService), UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((req, res, e) ->
                                 writeError(res, HttpServletResponse.SC_UNAUTHORIZED, "Please log in to continue."))
